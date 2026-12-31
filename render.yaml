@@ -4,10 +4,11 @@ services:
     runtime: docker
     plan: standard
     region: singapore
+    numInstances: 1
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
-    autoDeploy: false
+    autoDeployTrigger: off
     disk:
       name: alpha-harness-data
       mountPath: /var/lib/alpha-harness
