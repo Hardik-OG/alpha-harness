@@ -10,7 +10,7 @@ import contextlib
 import structlog
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from ..config import ALLOWED_ORIGINS
+from ..cloud_access import authorized\nfrom ..config import ALLOWED_ORIGINS
 from ..realtime import TOPIC_SESSION
 from ..state import AppState
 
