@@ -16,9 +16,11 @@ class CloudAccessTests(unittest.TestCase):
             self.assertTrue(authorized({}))
 
     def test_cloud_mode_fails_closed_without_both_credentials(self) -> None:
-        with patch.dict(os.environ, {"ALPHA_HARNESS_CLOUD": "1"}, clear=True):
-            with self.assertRaisesRegex(RuntimeError, "not both configured"):
-                access_credentials()
+        with (
+            patch.dict(os.environ, {"ALPHA_HARNESS_CLOUD": "1"}, clear=True),
+            self.assertRaisesRegex(RuntimeError, "not both configured"),
+        ):
+            access_credentials()
 
     def test_valid_basic_credentials_are_accepted(self) -> None:
         token = base64.b64encode(b"hardik:correct horse battery staple").decode("ascii")
@@ -48,9 +50,11 @@ class CloudAccessTests(unittest.TestCase):
             "ALPHA_HARNESS_ACCESS_USERNAME": "bad:name",
             "ALPHA_HARNESS_ACCESS_PASSWORD": "password",
         }
-        with patch.dict(os.environ, env, clear=True):
-            with self.assertRaisesRegex(RuntimeError, "must not contain a colon"):
-                access_credentials()
+        with (
+            patch.dict(os.environ, env, clear=True),
+            self.assertRaisesRegex(RuntimeError, "must not contain a colon"),
+        ):
+            access_credentials()
 
 
 if __name__ == "__main__":
