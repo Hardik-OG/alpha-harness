@@ -112,6 +112,10 @@ def create_app() -> FastAPI:
             state = AppState()
             app.state.harness = state
             await state.startup()
+            if cloud_mode():
+                # Preferences loaded during startup must not re-enable desktop self-updates.
+                updates.auto_install = False
+                updates.check_hours = 0
         except Exception as exc:
             app.state.startup_failure = exc
             raise
