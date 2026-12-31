@@ -23,7 +23,7 @@ from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware\n\nfrom .cloud_access import access_credentials, allowed_hosts, authorized, cloud_mode
 
 from . import updates
 from .api import (
@@ -136,7 +136,7 @@ def create_app() -> FastAPI:
     page_seen = asyncio.Event()
     app.state.page_seen = page_seen
 
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts())
 
     @app.middleware("http")
     async def require_client_header(request: Request, call_next: Any) -> Any:
@@ -147,6 +147,12 @@ def create_app() -> FastAPI:
         (same-origin from the Vite proxy, none from a typed URL). The custom header covers
         writes from clients that send no Sec-Fetch-Site.
         """
+        if request.url.path != "/healthz" and not authorized(request.headers):
+            return JSONResponse(
+                {"detail": {"code": "private_access_required", "message": "Enter the website username and password to continue."}},
+                status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="Alpha Harness", charset="UTF-8"'},
+            )
         if request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"}:
             return JSONResponse(
                 {"detail": {"code": "forbidden", "message": "Requests must come from the app."}},
@@ -200,7 +206,7 @@ def create_app() -> FastAPI:
     app.include_router(preferences.router)
     app.include_router(ws.router)
 
-    @app.get("/api/health", tags=["meta"])
+    @app.get("/healthz", include_in_schema=False)\n    async def healthz() -> dict[str, bool]:\n        """Minimal unauthenticated liveness endpoint for the hosting platform."""\n        return {"ok": True}\n\n    @app.get("/api/health", tags=["meta"])
     async def health() -> Health:
         """Liveness plus a summary of local state, for the UI's status bar."""
         state: AppState = app.state.harness
