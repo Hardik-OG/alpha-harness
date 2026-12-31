@@ -1,7 +1,7 @@
 # Build the existing React UI, then package it with the FastAPI application.
 FROM node:26-bookworm-slim AS frontend
 WORKDIR /app/frontend
-RUN corepack enable && corepack prepare pnpm@12.6.0 --activate
+RUN npm install --global pnpm@12.6.0
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
