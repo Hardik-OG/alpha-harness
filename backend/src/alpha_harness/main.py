@@ -23,7 +23,9 @@ from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.middleware.trustedhost import TrustedHostMiddleware\n\nfrom .cloud_access import access_credentials, allowed_hosts, authorized, cloud_mode
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .cloud_access import access_credentials, allowed_hosts, authorized, cloud_mode
 
 from . import updates
 from .api import (
@@ -69,10 +71,9 @@ log = structlog.get_logger(__name__)
 SLOW_SECONDS = 1.0
 
 DESCRIPTION = """
-Local research studio for the WorldQuant BRAIN platform.
+Private research studio for the WorldQuant BRAIN platform.
 
-Runs entirely on your machine. BRAIN credentials are encrypted at rest and never
-reach the browser.
+BRAIN credentials are encrypted at rest and never reach the browser.
 """
 
 
@@ -100,6 +101,11 @@ def configure_logging() -> None:
 
 def create_app() -> FastAPI:
     configure_logging()
+    access_credentials()  # Fail closed if hosted access secrets are missing.
+    if cloud_mode():
+        # Cloud releases are deployed as reviewed images, never self-installed by the desktop updater.
+        updates.auto_install = False
+        updates.check_hours = 0
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -206,7 +212,12 @@ def create_app() -> FastAPI:
     app.include_router(preferences.router)
     app.include_router(ws.router)
 
-    @app.get("/healthz", include_in_schema=False)\n    async def healthz() -> dict[str, bool]:\n        """Minimal unauthenticated liveness endpoint for the hosting platform."""\n        return {"ok": True}\n\n    @app.get("/api/health", tags=["meta"])
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz() -> dict[str, bool]:
+        """Minimal unauthenticated liveness endpoint for the hosting platform."""
+        return {"ok": True}
+
+    @app.get("/api/health", tags=["meta"])
     async def health() -> Health:
         """Liveness plus a summary of local state, for the UI's status bar."""
         state: AppState = app.state.harness
