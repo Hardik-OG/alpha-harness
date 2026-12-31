@@ -25,6 +25,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: cd backend && uv sync --frozen
+      - run: cd backend && uv run python -m unittest discover -s tests -v
       - run: cd frontend && pnpm install --frozen-lockfile
       - run: cd crates/fastexpr && rustup toolchain install
       - run: uvx lefthook@2.1.14 run check

@@ -5,6 +5,7 @@ import asyncio
 from fastapi import APIRouter
 
 from .. import diagnostics, updates
+from ..cloud_access import cloud_mode
 from ..schemas import Out
 from .deps import refuse
 
@@ -18,6 +19,13 @@ class Exported(Out):
 @router.post("/export")
 async def export() -> Exported:
     """Save the version, the system and the end of the log, scrubbed, as a zip in Downloads."""
+    if cloud_mode():
+        raise refuse(
+            409,
+            "desktop_only",
+            "Local diagnostics export is only available in desktop runs. "
+            "Check Render logs instead.",
+        )
     return Exported(path=str(await asyncio.to_thread(diagnostics.export)))
 
 

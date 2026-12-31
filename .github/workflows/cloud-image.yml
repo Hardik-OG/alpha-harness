@@ -1,0 +1,64 @@
+name: cloud image
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [deploy/render-cloud-readiness]
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          push: false
+          tags: alpha-harness:cloud-check
+      - name: Verify image contents and cloud startup
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint test alpha-harness:cloud-check -f /app/backend/src/alpha_harness/web/index.html
+          data_dir=$(mktemp -d)
+          chmod 700 "$data_dir"
+          cid=$(docker run -d --rm \
+            -e PORT=10000 \
+            -e ALPHA_HARNESS_CLOUD=1 \
+            -e ALPHA_HARNESS_DATA_DIR=/var/lib/alpha-harness \
+            -e ALPHA_HARNESS_ACCESS_USERNAME=ci-user \
+            -e ALPHA_HARNESS_ACCESS_PASSWORD=ci-strong-password \
+            -e ALPHA_HARNESS_ALLOWED_HOSTS=localhost \
+            -e ALPHA_HARNESS_ALLOWED_ORIGINS=https://localhost \
+            -v "$data_dir:/var/lib/alpha-harness" \
+            -p 127.0.0.1:10000:10000 \
+            alpha-harness:cloud-check)
+          trap 'docker stop "$cid" >/dev/null 2>&1 || true; rm -rf "$data_dir"' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:10000/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:10000/healthz | grep -q '"ok":true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H 'Accept: text/html' http://127.0.0.1:10000/)" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:10000/api/health)" = "401"
+          cookie_jar=$(mktemp)
+          curl -fsS -c "$cookie_jar" \
+            -H 'X-Forwarded-Proto: https' \
+            -H 'X-Harness-Client: 1' \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"ci-user","password":"ci-strong-password"}' \
+            http://127.0.0.1:10000/_access/login | grep -q '"ok":true'
+          test "$(curl -s -b "$cookie_jar" -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:10000/matrix)" = "200"
+          curl -fsS -b "$cookie_jar" -H 'X-Forwarded-Proto: https' http://127.0.0.1:10000/api/health | grep -q '"/var/lib/alpha-harness"'
+          test -f "$data_dir/harness.db"
+          test -f "$data_dir/catalog.duckdb"
+          test -f "$data_dir/key"
+          rm -f "$cookie_jar"

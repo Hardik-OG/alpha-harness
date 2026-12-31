@@ -1,18 +1,26 @@
 """Where the app keeps its files, and the addresses it answers to.
 
-**No BRAIN credentials here.** They are typed into the sign-in screen and sealed in the
-local vault, and nothing reads them from the environment: seeding them from a file would
-let a checked-out repository sign in as its owner.
+BRAIN credentials are never seeded from environment variables. They are entered through the
+app and sealed in the private data directory. Hosted installs override that directory with
+the persistent disk mount supplied by the platform.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-ALLOWED_ORIGINS = frozenset({"http://localhost:5173", "http://127.0.0.1:5173"})
+from .cloud_access import allowed_origins
 
 
-DATA_DIR = Path.home().joinpath(".alpha-harness").resolve()
+def default_data_dir() -> Path:
+    """Resolve the active data directory from the environment or home default."""
+    raw = os.environ.get("ALPHA_HARNESS_DATA_DIR")
+    target = Path(raw) if raw else Path.home() / ".alpha-harness"
+    return target.expanduser().resolve()
+
+
+DATA_DIR = default_data_dir()
+ALLOWED_ORIGINS = allowed_origins()
 PRIVATE_DIR_MODE = 0o777 if os.name == "nt" else 0o700
 
 
@@ -20,7 +28,7 @@ PRIVATE_DIR_MODE = 0o777 if os.name == "nt" else 0o700
 class Settings:
     """Where local state lives."""
 
-    data_dir: Path = DATA_DIR
+    data_dir: Path = field(default_factory=default_data_dir)
 
     @property
     def sqlite_path(self) -> Path:

@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from . import updates
 from .brain.schemas import CheckResult
+from .cloud_access import cloud_mode
 from .db.models import Preference
 from .schemas import Out
 
@@ -110,13 +111,17 @@ async def keep(db: Database, key: str, value: BaseModel) -> None:
 def apply(state: AppState, preferences: Preferences) -> None:
     """Hand every choice to the part of the app that acts on it. Takes effect at once."""
     state.engine.lend_idle_cores = preferences.lend_idle_cores
-    state.engine.set_keep_awake(preferences.keep_awake)
+    state.engine.set_keep_awake(False if cloud_mode() else preferences.keep_awake)
     state.engine.quick_regions = frozenset(preferences.quick_regions)
     state.backfill.pnl_results = (
         frozenset(preferences.pnl_check_results) if preferences.pnl_download else frozenset()
     )
-    updates.check_hours = preferences.update_check_hours
-    updates.auto_install = preferences.auto_update
+    if cloud_mode():
+        updates.check_hours = 0
+        updates.auto_install = False
+    else:
+        updates.check_hours = preferences.update_check_hours
+        updates.auto_install = preferences.auto_update
     state.autotag.name = preferences.auto_tag_name if preferences.auto_tag else None
 
 

@@ -117,7 +117,16 @@ async function request<T>(
     }
   }
 
-  if (!response.ok) throw new ApiError(response.status, normalise(response.status, parsed))
+  if (!response.ok) {
+    const body = normalise(response.status, parsed)
+    if (
+      response.status === 401 &&
+      body.code === 'private_access_required' &&
+      typeof window !== 'undefined'
+    )
+      window.location.reload()
+    throw new ApiError(response.status, body)
+  }
   return parsed as T
 }
 

@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: alpha-harness
+    runtime: docker
+    plan: standard
+    region: singapore
+    numInstances: 1
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    disk:
+      name: alpha-harness-data
+      mountPath: /var/lib/alpha-harness
+      sizeGB: 10
+    envVars:
+      - key: ALPHA_HARNESS_CLOUD
+        value: "1"
+      - key: ALPHA_HARNESS_DATA_DIR
+        value: /var/lib/alpha-harness
+      - key: ALPHA_HARNESS_ACCESS_USERNAME
+        sync: false
+      - key: ALPHA_HARNESS_ACCESS_PASSWORD
+        sync: false
+      - key: ALPHA_HARNESS_ALLOWED_HOSTS
+        value: alpha-harness.onrender.com
+      - key: ALPHA_HARNESS_ALLOWED_ORIGINS
+        value: https://alpha-harness.onrender.com
