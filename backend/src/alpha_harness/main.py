@@ -25,9 +25,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .cloud_access import access_credentials, allowed_hosts, authorized, cloud_mode
-
 from . import updates
+from .cloud_access import access_credentials, allowed_hosts, authorized, cloud_mode
 from .api import (
     alphas,
     auth,
@@ -103,7 +102,7 @@ def create_app() -> FastAPI:
     configure_logging()
     access_credentials()  # Fail closed if hosted access secrets are missing.
     if cloud_mode():
-        # Cloud releases are deployed as reviewed images, never self-installed by the desktop updater.
+        # Cloud releases use reviewed images, never desktop self-install updates.
         updates.auto_install = False
         updates.check_hours = 0
 
@@ -155,7 +154,12 @@ def create_app() -> FastAPI:
         """
         if request.url.path != "/healthz" and not authorized(request.headers):
             return JSONResponse(
-                {"detail": {"code": "private_access_required", "message": "Enter the website username and password to continue."}},
+                {
+                    "detail": {
+                        "code": "private_access_required",
+                        "message": "Enter the website username and password to continue.",
+                    }
+                },
                 status_code=401,
                 headers={"WWW-Authenticate": 'Basic realm="Alpha Harness", charset="UTF-8"'},
             )
