@@ -10,8 +10,8 @@ import contextlib
 import structlog
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from ..cloud_access import authorized
-from ..config import ALLOWED_ORIGINS
+from ..cloud_access import authorized, cloud_mode, is_https_request, ws_origin_allowed
+from ..config import default_data_dir
 from ..realtime import TOPIC_SESSION
 from ..state import AppState
 
@@ -24,13 +24,19 @@ HEARTBEAT_SECONDS = 25.0
 
 @router.websocket("/ws")
 async def telemetry(websocket: WebSocket) -> None:
-    state: AppState = websocket.app.state.harness
-    if not authorized(websocket.headers):
-        await websocket.close(code=4401, reason="Private website access required")
-        return
-    origin = websocket.headers.get("origin")
-    if origin not in ALLOWED_ORIGINS and origin != f"http://{websocket.headers.get('host')}":
+    state: AppState | None = getattr(websocket.app.state, "harness", None)
+    data_dir = state.settings.data_dir if state is not None else default_data_dir()
+    if cloud_mode() and not is_https_request(websocket.headers, websocket.url.scheme):
         await websocket.close(code=1008)
+        return
+    if not authorized(websocket.headers, cookies=websocket.cookies, data_dir=data_dir):
+        await websocket.close(code=1008)
+        return
+    if not ws_origin_allowed(websocket.headers, websocket.url.scheme):
+        await websocket.close(code=1008)
+        return
+    if state is None:
+        await websocket.close(code=1011)
         return
     await state.hub.connect(websocket)
 

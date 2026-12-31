@@ -6,14 +6,20 @@ the persistent disk mount supplied by the platform.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .cloud_access import allowed_origins
 
-DATA_DIR = Path(
-    os.environ.get("ALPHA_HARNESS_DATA_DIR", str(Path.home() / ".alpha-harness"))
-).expanduser().resolve()
+
+def default_data_dir() -> Path:
+    """Resolve the active data directory from the environment or home default."""
+    raw = os.environ.get("ALPHA_HARNESS_DATA_DIR")
+    target = Path(raw) if raw else Path.home() / ".alpha-harness"
+    return target.expanduser().resolve()
+
+
+DATA_DIR = default_data_dir()
 ALLOWED_ORIGINS = allowed_origins()
 PRIVATE_DIR_MODE = 0o777 if os.name == "nt" else 0o700
 
@@ -22,7 +28,7 @@ PRIVATE_DIR_MODE = 0o777 if os.name == "nt" else 0o700
 class Settings:
     """Where local state lives."""
 
-    data_dir: Path = DATA_DIR
+    data_dir: Path = field(default_factory=default_data_dir)
 
     @property
     def sqlite_path(self) -> Path:

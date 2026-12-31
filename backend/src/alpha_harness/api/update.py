@@ -8,6 +8,7 @@ import structlog
 from fastapi import APIRouter, BackgroundTasks, Request
 
 from .. import updates
+from ..cloud_access import cloud_mode
 from ..schemas import Out
 from .deps import refuse
 
@@ -75,6 +76,12 @@ async def apply(request: Request, background: BackgroundTasks) -> UpdateStarted:
     The request file is written before anything else, so an app that then fails to close
     still gets updated the next time it is started — see :mod:`alpha_harness.updates`.
     """
+    if cloud_mode():
+        raise refuse(
+            409,
+            "cloud_managed",
+            "Cloud deployments are updated through Render, not self-updates.",
+        )
     release, problem = await updates.latest()
     if release is None:
         raise refuse(503, "update_unavailable", problem or "No release could be read.")
